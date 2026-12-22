@@ -60,6 +60,9 @@ public class AdminDataHandler extends DataHandler {
     private int activeHandlers = 0;
 
     public AdminDataHandler() {
+        // Capture imq.admin.debug.mode once, before any admin message can be received. It is
+        // deliberately not re-read later, so it cannot be changed at runtime.
+        DebugAccessPolicy.initialize();
         initHandlers();
     }
 
@@ -158,6 +161,30 @@ public class AdminDataHandler extends DataHandler {
          * perform minimal operations. Anything else is forbidden.
          */
         if (con.getAccessController().isRestrictedAdmin() && t != MessageType.SHUTDOWN && t != MessageType.HELLO && t != MessageType.RESTART) {
+
+            logger.log(Logger.WARNING, BrokerResources.W_FORBIDDEN_ADMIN_OP, MessageType.getString(t));
+
+            Packet reply = new Packet(con.useDirectBuffers());
+            reply.setPacketType(PacketType.OBJECT_MESSAGE);
+
+            // By convention reply message is the message type + 1
+            AdminCmdHandler.setProperties(reply, t + 1, Status.FORBIDDEN, null);
+
+            sendReply(con, msg, reply);
+
+            return true; // done
+        }
+
+        /*
+         * The DEBUG message exposes operations (arbitrary broker property update, dumping
+         * broker state to a client-chosen file path, killing connections, fault injection) that
+         * must not be reachable by default, and in particular must never be reachable remotely
+         * with nothing beyond ordinary admin credentials (CVE-2026-96670). Gate it on the
+         * imq.admin.debug.mode property via DebugAccessPolicy before dispatching to DebugHandler.
+         * A refusal gets an explicit FORBIDDEN reply (rather than no handler / no reply) so that
+         * clients such as imqcmd fail fast instead of hanging.
+         */
+        if (t == MessageType.DEBUG && !DebugAccessPolicy.isDebugAllowed(con.getRemoteIP())) {
 
             logger.log(Logger.WARNING, BrokerResources.W_FORBIDDEN_ADMIN_OP, MessageType.getString(t));
 

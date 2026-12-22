@@ -131,9 +131,15 @@ public class DebugHandler extends AdminCmdHandler {
         if (cmd.equals("update") && cmdarg.equals("bkr")) {
             // Get properties we are to update from message body
 
-            // Update the broker configuration
+            // Update the broker configuration, refusing properties that must only be set locally
+            // (the same denylist as UpdateBrokerPropsHandler, e.g. imq.admin.debug.mode)
             BrokerConfig bcfg = Globals.getConfig();
+            String denied = UpdateBrokerPropsHandler.findDeniedProperty(p);
             try {
+                if (denied != null) {
+                    throw new PropertyUpdateException("Property '" + denied
+                            + "' cannot be modified via the admin protocol; set it locally in config.properties");
+                }
                 bcfg.updateProperties(p, true);
             } catch (PropertyUpdateException e) {
                 status = Status.BAD_REQUEST;

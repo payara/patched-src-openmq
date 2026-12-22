@@ -40,6 +40,9 @@ public class UpdateBrokerPropsHandler extends AdminCmdHandler {
      * over the wire. {@code imq.cluster.url} is denied because the broker
      * passes the value to {@link java.net.URL#openStream()} on startup, which
      * an attacker could abuse for arbitrary file read or SSRF (CVE-2026-24457).
+     * {@code imq.admin.debug.mode} is denied because it controls whether the DEBUG admin
+     * message is accepted at all (CVE-2026-96670); a remote admin must not be able to enable
+     * it, not even for the next restart.
      * These properties must be configured locally in {@code config.properties}
      * by an operator with filesystem access to the broker host.
      */
@@ -47,6 +50,7 @@ public class UpdateBrokerPropsHandler extends AdminCmdHandler {
     static {
         Set<String> denied = new TreeSet<>();
         denied.add("imq.cluster.url");
+        denied.add(DebugAccessPolicy.PROP_MODE);
         REMOTE_UPDATE_DENYLIST = Collections.unmodifiableSet(denied);
     }
 
@@ -103,7 +107,7 @@ public class UpdateBrokerPropsHandler extends AdminCmdHandler {
             if (denied != null) {
                 status = Status.BAD_REQUEST;
                 msg = "Property '" + denied + "' cannot be modified via the admin protocol; "
-                        + "set it locally in config.properties (CVE-2026-24457)";
+                        + "set it locally in config.properties";
                 logger.log(Logger.WARNING, msg);
 
                 Packet reply = new Packet(con.useDirectBuffers());
