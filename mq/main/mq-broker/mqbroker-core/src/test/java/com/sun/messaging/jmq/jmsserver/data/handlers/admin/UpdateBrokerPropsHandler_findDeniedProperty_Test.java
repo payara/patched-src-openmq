@@ -60,4 +60,26 @@ class UpdateBrokerPropsHandler_findDeniedProperty_Test {
 
         assertThat(UpdateBrokerPropsHandler.findDeniedProperty(p)).isEqualTo("imq.cluster.url");
     }
+
+    @Test
+    void shouldRejectDebugMode() {
+        Properties p = new Properties();
+        p.setProperty("imq.admin.debug.mode", "enabled");
+
+        assertThat(UpdateBrokerPropsHandler.findDeniedProperty(p)).isEqualTo("imq.admin.debug.mode");
+    }
+
+    @Test
+    void shouldRejectDebugModeEvenWhenMixedWithAllowedProperties() {
+        Properties p = new Properties();
+        p.setProperty("imq.log.level", "INFO");
+        p.setProperty("imq.admin.debug.mode", "local");
+
+        assertThat(UpdateBrokerPropsHandler.findDeniedProperty(p)).isEqualTo("imq.admin.debug.mode");
+    }
+
+    @Test
+    void denylistContainsDebugModeConstant() {
+        assertThat(UpdateBrokerPropsHandler.REMOTE_UPDATE_DENYLIST).contains(DebugAccessPolicy.PROP_MODE);
+    }
 }
